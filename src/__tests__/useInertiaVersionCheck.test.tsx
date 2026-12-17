@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook } from "./react-dom";
 import { useAppUpdate as useCoreAppUpdate } from "@particle-academy/fancy-app-update";
 
 vi.mock("@inertiajs/react", () => ({

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render } from "./react-dom";
 
 vi.mock("@inertiajs/react", () => ({
   usePage: () => ({ version: "v1", component: "Home" }),
