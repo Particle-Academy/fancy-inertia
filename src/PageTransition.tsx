@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -38,6 +39,9 @@ export const FANCY_TRANSITION_LABELS: Record<FancyTransition, string> = {
 /** Default crossfade duration (ms). Kept in sync with the injected keyframes. */
 const DEFAULT_DURATION = 280;
 
+/** Extra time after `duration` before an exit layer that never reported its end is dropped. */
+const EXIT_GRACE = 100;
+
 const ENTER_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const EXIT_EASE = "cubic-bezier(0.4, 0, 1, 1)";
 
@@ -52,8 +56,12 @@ const TRANSITION_CSS = `
 @keyframes fancy-pt-blur-out { from { opacity: 1; filter: blur(0) } to { opacity: 0; filter: blur(10px) } }
 @media (prefers-reduced-motion: reduce) {
   [data-fancy-pt-layer] { animation: none !important; }
+  [data-fancy-pt-phase="exit"] { display: none !important; }
 }
 `.trim();
+
+// React warns about useLayoutEffect on the server in older setups; nothing is laid out there.
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 let stylesInjected = false;
 
@@ -172,9 +180,16 @@ export interface FancyPageTransitionProps {
 }
 
 interface Layer {
-  key: string | number;
+  id: number;
   node: ReactNode;
   transition: FancyTransition;
+}
+
+interface Navigation {
+  pageKey: string | number;
+  /** Counts navigations. It keys the layers, so a page left and reopened is never confused with itself. */
+  id: number;
+  exiting: Layer | null;
 }
 
 /**
@@ -187,8 +202,9 @@ interface Layer {
  *
  * On each `pageKey` change it briefly holds the outgoing page (absolutely
  * positioned, animating out) while the incoming page animates in, then drops
- * the outgoing layer on `animationend`. The outgoing DOM is preserved (matched
- * by key) — no remount flash.
+ * the outgoing layer on `animationend`, or shortly after `duration` when no
+ * animation runs (reduced motion, a hidden tab). The outgoing DOM is preserved
+ * (matched by key) — no remount flash.
  */
 export function FancyPageTransition({
   pageKey,
@@ -205,24 +221,40 @@ export function FancyPageTransition({
   const active: FancyTransition = transition ?? ctx?.transition ?? "fade";
   const animate = active !== "none";
 
-  // Latest rendered page, so we can snapshot it as the outgoing layer on nav.
-  const current = useRef<{ key: string | number; node: ReactNode }>({ key: pageKey, node: children });
-  const [exiting, setExiting] = useState<Layer | null>(null);
+  // The page as it was last COMMITTED: what the outgoing layer must keep showing.
+  const committed = useRef<ReactNode>(children);
   const firstMount = useRef(true);
+  const [stored, setNavigation] = useState<Navigation>({ pageKey, id: 0, exiting: null });
 
-  // Detect navigation during render: snapshot the outgoing page, then advance.
-  // (Adjusting state during render is the supported "store previous value"
-  // pattern — it converges because the next render sees the keys match.)
-  if (pageKey !== current.current.key) {
-    const outgoing = current.current;
-    current.current = { key: pageKey, node: children };
-    if (animate) {
-      setExiting({ key: outgoing.key, node: outgoing.node, transition: active });
-    }
-  } else {
-    // Same page, props changed — keep the snapshot fresh for the next nav.
-    current.current.node = children;
+  // Detect navigation during render, in state and never in a ref: React may
+  // throw a render away and start again, and a ref would keep what the
+  // abandoned render wrote.
+  let navigation = stored;
+  if (pageKey !== stored.pageKey) {
+    navigation = {
+      pageKey,
+      id: stored.id + 1,
+      exiting: animate ? { id: stored.id, node: committed.current, transition: active } : null,
+    };
+    setNavigation(navigation);
   }
+  const { id, exiting } = navigation;
+
+  useIsomorphicLayoutEffect(() => {
+    committed.current = children;
+  });
+
+  const exitingId = exiting?.id;
+  const dropExit = useCallback((layer: number) => {
+    setNavigation((now) => (now.exiting?.id === layer ? { ...now, exiting: null } : now));
+  }, []);
+
+  // `animationend` is not guaranteed, and an outgoing page must never stay.
+  useEffect(() => {
+    if (exitingId === undefined) return;
+    const timer = setTimeout(() => dropExit(exitingId), duration + EXIT_GRACE);
+    return () => clearTimeout(timer);
+  }, [exitingId, duration, dropExit]);
 
   const enterAnimate = animate && (animateInitial || !firstMount.current);
   useEffect(() => {
@@ -232,7 +264,7 @@ export function FancyPageTransition({
   return (
     <div className={className} data-fancy-pt-root style={{ position: "relative", ...style }}>
       <div
-        key={pageKey}
+        key={id}
         data-fancy-pt-layer
         data-fancy-pt-phase="enter"
         style={enterAnimate ? { animation: animationFor(active, "in", duration) } : undefined}
@@ -242,7 +274,7 @@ export function FancyPageTransition({
 
       {exiting && (
         <div
-          key={exiting.key}
+          key={exiting.id}
           data-fancy-pt-layer
           data-fancy-pt-phase="exit"
           aria-hidden="true"
@@ -252,9 +284,10 @@ export function FancyPageTransition({
             pointerEvents: "none",
             animation: animationFor(exiting.transition, "out", duration),
           }}
-          onAnimationEnd={() =>
-            setExiting((e) => (e && e.key === exiting.key ? null : e))
-          }
+          onAnimationEnd={(event) => {
+            // Animations inside the page bubble up here too.
+            if (event.target === event.currentTarget) dropExit(exiting.id);
+          }}
         >
           {exiting.node}
         </div>

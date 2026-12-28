@@ -5,6 +5,23 @@ entry before taking one; each breaking change says what you must do.
 
 ## [Unreleased]
 
+### Fixed
+
+- **With reduced motion turned on, `FancyPageTransition` no longer leaves the old
+  page on top of the new one.** The outgoing page was removed only when its
+  animation ended, and reduced motion switches the animation off, so it stayed,
+  fully visible, after every navigation. It is now hidden at once for reduced
+  motion, and removed shortly after `duration` whenever no animation runs.
+- **Going back during a transition no longer leaves the old page in the
+  document.** When React restarted the render, for example because the page was
+  still loading, two layers got the same key and one was never removed. Its
+  content stayed in the document, invisible, with its ids duplicated.
+- An animation that ends inside the outgoing page no longer cuts the transition
+  short.
+
+  **What to do:** upgrade; no code changes. A page you return to while it is
+  still fading out is now always drawn new.
+
 ### Security
 
 - Patch the cross-spawn development dependency tree for GHSA-ghv9-86vm-4v8m on Windows; the published package is unchanged.
