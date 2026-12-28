@@ -5,6 +5,8 @@ entry before taking one; each breaking change says what you must do.
 
 ## [Unreleased]
 
+## [0.16.1] — 2026-12-27
+
 ### Fixed
 
 - **With reduced motion turned on, `FancyPageTransition` no longer leaves the old
