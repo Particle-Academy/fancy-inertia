@@ -39,8 +39,16 @@ export const FANCY_TRANSITION_LABELS: Record<FancyTransition, string> = {
 /** Default crossfade duration (ms). Kept in sync with the injected keyframes. */
 const DEFAULT_DURATION = 280;
 
-/** Extra time after `duration` before an exit layer that never reported its end is dropped. */
+/** How long after `duration`, and between later looks, an exit layer is checked for a running animation. */
 const EXIT_GRACE = 100;
+
+/** Whether the layer's own animation is still going to end, and so will report it. */
+function isAnimating(layer: HTMLElement | null): boolean {
+  if (!layer || typeof layer.getAnimations !== "function") return false;
+  return layer.getAnimations().some(
+    (animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity,
+  );
+}
 
 const ENTER_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const EXIT_EASE = "cubic-bezier(0.4, 0, 1, 1)";
@@ -223,7 +231,7 @@ export function FancyPageTransition({
 
   // The page as it was last COMMITTED: what the outgoing layer must keep showing.
   const committed = useRef<ReactNode>(children);
-  const firstMount = useRef(true);
+  const exitLayer = useRef<HTMLDivElement>(null);
   const [stored, setNavigation] = useState<Navigation>({ pageKey, id: 0, exiting: null });
 
   // Detect navigation during render, in state and never in a ref: React may
@@ -249,17 +257,22 @@ export function FancyPageTransition({
     setNavigation((now) => (now.exiting?.id === layer ? { ...now, exiting: null } : now));
   }, []);
 
-  // `animationend` is not guaranteed, and an outgoing page must never stay.
+  // `animationend` is not guaranteed, and an outgoing page must never stay. An
+  // animation still running is left alone: it starts at the first frame, which
+  // a slow page delays, and a host stylesheet may lengthen it.
   useEffect(() => {
     if (exitingId === undefined) return;
-    const timer = setTimeout(() => dropExit(exitingId), duration + EXIT_GRACE);
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      if (isAnimating(exitLayer.current)) timer = setTimeout(look, EXIT_GRACE);
+      else dropExit(exitingId);
+    };
+    timer = setTimeout(look, duration + EXIT_GRACE);
     return () => clearTimeout(timer);
   }, [exitingId, duration, dropExit]);
 
-  const enterAnimate = animate && (animateInitial || !firstMount.current);
-  useEffect(() => {
-    firstMount.current = false;
-  }, []);
+  // The first page has id 0: only a navigation animates, unless asked otherwise.
+  const enterAnimate = animate && (animateInitial || id > 0);
 
   return (
     <div className={className} data-fancy-pt-root style={{ position: "relative", ...style }}>
@@ -275,6 +288,7 @@ export function FancyPageTransition({
       {exiting && (
         <div
           key={exiting.id}
+          ref={exitLayer}
           data-fancy-pt-layer
           data-fancy-pt-phase="exit"
           aria-hidden="true"

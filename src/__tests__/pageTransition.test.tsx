@@ -63,6 +63,38 @@ describe("FancyPageTransition", () => {
     expect(layers()).toEqual([["enter", "b"]]);
   });
 
+  // The animation starts at the first frame, which a slow page delays, and an
+  // app may lengthen it in its own CSS.
+  it("lets a running animation finish, but not one that never ends", () => {
+    render(page("a"));
+    render(page("b"));
+    const animation = (playState: string, endTime: number) => [{ playState, effect: { getComputedTiming: () => ({ endTime }) } }] as unknown as Animation[];
+    let state = animation("running", 900);
+    exitLayer()!.getAnimations = () => state;
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(layers()).toHaveLength(2);
+    state = animation("finished", 900);
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(layers()).toEqual([["enter", "b"]]);
+
+    render(page("c"));
+    exitLayer()!.getAnimations = () => animation("running", Infinity);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(layers()).toEqual([["enter", "c"]]);
+  });
+
+  it("does not animate the first page when it re-renders, unless asked to", () => {
+    const enter = () => host.querySelector<HTMLElement>('[data-fancy-pt-phase="enter"]')!.style.animation;
+    render(page("a", "one"));
+    render(page("a", "two"));
+    expect(enter()).toBe("");
+    render(page("b"));
+    expect(enter()).toContain("fancy-pt-blur-in");
+    act(() => root.render(null));
+    render(page("a", "one", { animateInitial: true }));
+    expect(enter()).toContain("fancy-pt-blur-in");
+  });
+
   it("hides the outgoing page for reduced motion", () => {
     render(page("a"));
     const css = document.querySelector("style[data-fancy-pt-styles]")!.textContent!;
