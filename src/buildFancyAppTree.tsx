@@ -107,15 +107,17 @@ export function buildFancyAppTree({
             <FancyPageTransition pageKey={key ?? ""}>{rendered}</FancyPageTransition>
           );
 
-        if (!appUpdate) return page;
-
         // Rendered as a stable sibling of the page, inside `<App>`. Position is
         // what keeps React from remounting it on navigation, so the poll timer
         // and the dismissed flag survive a page swap.
+        //
+        // The slot is there even when it is empty. The server entry takes no
+        // `appUpdate`, and `useId` counts siblings: returning the bare page there
+        // gave every generated id a different value than the browser's.
         return (
           <>
             {page}
-            {isValidElement(appUpdate) ? (
+            {!appUpdate ? null : isValidElement(appUpdate) ? (
               appUpdate
             ) : (
               <AppUpdateAlert {...(appUpdate === true ? {} : appUpdate)} />

@@ -5,6 +5,20 @@ entry before taking one; each breaking change says what you must do.
 
 ## [Unreleased]
 
+## [0.16.2] — 2026-12-28
+
+### Fixed
+
+- **`setupFancyApp({ appUpdate: true })` no longer breaks hydration of a
+  server-rendered page.** The update notice only exists in the browser, and its
+  place in the tree made React generate different ids there than on the server.
+  Every label and field using `useId` (react-fancy's do) then logged a hydration
+  mismatch and kept the server's id. The same happened with `appUpdate` given as
+  props or as an element.
+
+  **What to do:** upgrade; no code changes. If you do not render on the server,
+  nothing changes for you.
+
 ## [0.16.1] â€” 2026-12-27
 
 ### Fixed
