@@ -5,7 +5,7 @@ entry before taking one; each breaking change says what you must do.
 
 ## [Unreleased]
 
-## [0.16.2] — 2026-12-28
+## [0.16.2] â€” 2026-12-28
 
 ### Fixed
 
