@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook } from "./react-dom";
 
 // Shared, hoisted mock state so the mock factories + the tests can both touch it.
 const h = vi.hoisted(() => ({

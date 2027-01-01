@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook } from "./react-dom";
 
 // Inertia's usePage supplies the loaded asset version + component name.
 vi.mock("@inertiajs/react", () => ({

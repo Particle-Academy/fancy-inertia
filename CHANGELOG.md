@@ -14,6 +14,12 @@
   Apps with both processes on the same machine need no change.
 
 
+### Changed
+
+- Tests use the main line's local React harness instead of Testing Library,
+  with the same cases and assertions. **Consumer action:** none; runtime code,
+  dependency floors and behavior are unchanged by this tooling update.
+
 ## [0.9.7] — 2026-08-03
 
 ### Fixed
