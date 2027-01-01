@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.9.8] — 2027-01-01
+
+### Security
+
+- The SSR server now listens on `127.0.0.1` by default on every supported
+  Inertia line. It previously listened on every interface.
+  **Consumer action:** apps whose SSR server runs on another machine or in
+  another container than the web app must set `host` in `createFancyServer`
+  to an interface the web app can reach, and restrict access to that interface.
+  Apps with both processes on the same machine need no change.
+
+
 ## [0.9.7] — 2026-08-03
 
 ### Fixed

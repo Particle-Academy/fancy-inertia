@@ -58,6 +58,13 @@ On a server, run it as a long-lived process (e.g. supervisor) and set
 `INERTIA_SSR_ENABLED=true`. `config('inertia.ssr.url')` must match the
 `createFancyServer({ port })` (default `13714`).
 
+The SSR server listens on `127.0.0.1` by default on all supported Inertia lines.
+If it runs on another machine or in another container than the web app, set
+`host` in `createFancyServer`, for example `host: "0.0.0.0"`, and restrict access
+to that interface. Only the web app should send page data to this renderer.
+Update `inertia.ssr.url` to match. Apps running both processes on the same
+machine need no change.
+
 > The SSR bundle imports `@particle-academy/fancy-inertia/server`, which pulls in
 > `react-dom/server` — a **server-only** entry. Never import `/server` from client code.
 
